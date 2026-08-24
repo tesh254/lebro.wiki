@@ -17,8 +17,6 @@ Browse [templates](https://github.com/tesh254/lebro/tree/main/examples) showing 
 
 ### Use cases
 
-# Use cases
-
 <a id="docs-support-agent"></a>
 <details>
 <summary><strong>Docs support agent</strong></summary>
