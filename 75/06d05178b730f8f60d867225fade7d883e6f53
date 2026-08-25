@@ -1,0 +1,22 @@
+Streaming.md
+  s_142656f970bd7e::t_590f489c246a92 3,5
+Model-providers.md
+  s_142656f970bd7e::t_ef83c4e12ccd55 14-18,20
+  s_142656f970bd7e::t_ee9668066f78d8 44-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7506d05178b730f8f60d867225fade7d883e6f53",
+  "prompts": {},
+  "sessions": {
+    "s_142656f970bd7e": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fc6526c72ffer9TeFD460lfE09",
+        "model": "x-preview-f-free"
+      },
+      "human_author": "tesh254 <ewachira254@gmail.com>"
+    }
+  }
+}
