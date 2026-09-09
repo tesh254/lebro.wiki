@@ -11,11 +11,11 @@ if err != nil { panic(err) }
 
 ## Capability matrix
 
-| Adapter | Text | Tool calls | Streaming | Structured output | Reasoning |
-|---|---|---|---|---|---|
-| `openai` (chat-completions) | ✅ | ✅ function tools | ✅ text + tool calls | ✅ `response_format: json_schema` | ✅ effort tiers, reasoning details, token usage |
-| `anthropic` (Messages API) | ✅ | ✅ `tool_use` blocks | ✅ text + tool calls | ✅ output schemas | ✅ extended-thinking budgets, signed thinking blocks |
-| `gemini` | ✅ | ✅ function calls | ✅ | ✅ JSON-schema subset | ✅ 2.5 budgets / newer thinking levels |
+| Adapter | Text | Tool calls | Streaming | Structured output | Reasoning | Multipart input |
+|---|---|---|---|---|---|---|
+| `openai` (chat-completions) | ✅ | ✅ function tools | ✅ text + tool calls | ✅ `response_format: json_schema` | ✅ effort tiers, reasoning details, token usage | ✅ text + image + native PDF |
+| `anthropic` (Messages API) | ✅ | ✅ `tool_use` blocks | ✅ text + tool calls | ✅ output schemas | ✅ extended-thinking budgets, signed thinking blocks | ✅ text + image + native PDF |
+| `gemini` | ✅ | ✅ function calls | ✅ | ✅ JSON-schema subset | ✅ 2.5 budgets / newer thinking levels | ✅ text + image + native PDF |
 
 All adapters clear the shared contract suite in `internal/testkit/contract.go`, including the "tool call", "structured output", and "reasoning" cases.
 
@@ -42,6 +42,51 @@ Two caveats worth knowing:
 
 1. Provider-side restrictions stay enforced by the endpoint. A model without `json_schema` support (or a schema violating strict mode) surfaces as a normalized `*lebro.ModelError`; lebro still validates locally what does come back.
 2. Request-body keys derived from the neutral protocol (`model`, `messages`, `stream`, `tools`, `response_format`, `reasoning`, `include_reasoning`) are owned by the mapping. Opaque `ModelRequest.Extension` fields merge into the body for everything else (`temperature`, `max_tokens`, `seed`, `tool_choice`, ...).
+
+## Message content parts and attachments
+
+A user `Message` can carry ordered **content parts** instead of a single content string. Parts are provider-neutral — text, image, and document (`application/pdf`) — and every adapter maps them to its provider's native input while preserving order. When `ContentParts` is set, `Content` must stay empty, and only user messages may carry parts (`Message.Validate` enforces both). Binary parts carry a MIME type and base64-encoded bytes; document parts also carry a filename and currently support PDF only.
+
+```go
+image, err := lebro.NewImagePart("image/png", base64.StdEncoding.EncodeToString(pngBytes))
+if err != nil { panic(err) }
+
+pdf, err := lebro.NewDocumentPart("report.pdf", lebro.DocumentMimeTypePDF, base64.StdEncoding.EncodeToString(pdfBytes))
+if err != nil { panic(err) }
+
+parts, err := lebro.NewMessageContentParts(
+	lebro.MessageContentPart{Type: lebro.ContentPartText, Text: "What does this chart show?"},
+	image,
+	pdf,
+)
+if err != nil { panic(err) }
+
+result, err := agent.Run(ctx, lebro.RunInput{
+	ThreadID: "attachments-42",
+	Messages: []lebro.Message{{Role: lebro.RoleUser, ContentParts: parts}},
+})
+```
+
+Text file attachments are ordinary text parts wrapped in an XML attachment element that marks the span as user-provided attachment data — it does not grant the contents instruction priority. The helper accepts already-decoded UTF-8 text (file reading and character-encoding conversion stay with the caller) and rejects input XML cannot represent instead of silently corrupting it:
+
+```go
+attachment, err := lebro.NewTextAttachmentPart("notes.md", "text/markdown", notesUTF8Text)
+if err != nil { panic(err) }
+// attachment.Text == "<attachment filename=\"notes.md\" media_type=\"text/markdown\">\n...contents...</attachment>"
+```
+
+| Adapter | Text | Image | PDF |
+|---|---|---|---|
+| `openai` | `text` block | `image_url` with a `data:` URL | native `file` block with filename and base64 file data |
+| `anthropic` | `text` block | base64 `image` source (`image/jpeg`, `image/png`, `image/gif`, `image/webp` — validated locally) | base64 `document` source; filename becomes the block title |
+| `gemini` / `vertexai` | text part | `inlineData` blob | `inlineData` blob with `application/pdf` (no filename field on the wire) |
+
+Semantics worth knowing:
+
+- Adapters never drop a part, replace an image or PDF with a placeholder or extracted text, or switch endpoints. A part the endpoint cannot represent fails the request with a normalized `*lebro.ModelError` naming the part.
+- `ContentParts` uses the same opaque, comparable encoding as `ModelToolCalls`, so `Message` stays comparable and map-key friendly.
+- Transcripts persist every part, payload, and ordering byte-faithfully in the existing `messages.message` JSON column — no SQL migration. Older text-only records decode with zero parts and replay unchanged; a stored `content_parts` value that no longer validates fails loudly at decode rather than silently dropping parts.
+- Generated responses stay text, tool calls, and structured JSON; image/PDF output is out of scope. The legacy text-only wire path is byte-identical to previous releases.
 
 ## Reasoning and thinking
 
