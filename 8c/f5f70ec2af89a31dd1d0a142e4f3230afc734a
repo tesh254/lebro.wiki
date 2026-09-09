@@ -1,0 +1,20 @@
+Model-providers.md
+  s_ae9c101bcf5250::t_db85ee620265d6 46-90
+  s_ae9c101bcf5250::t_ccce6bf70ae82d 14-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8cf5f70ec2af89a31dd1d0a142e4f3230afc734a",
+  "prompts": {},
+  "sessions": {
+    "s_ae9c101bcf5250": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_f7815b01dffeTFQbCRE3CAyDO3",
+        "model": "z-ai/glm-5.3-flash"
+      },
+      "human_author": "tesh254 <ewachira254@gmail.com>"
+    }
+  }
+}
